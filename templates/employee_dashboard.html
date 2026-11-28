@@ -1,0 +1,77 @@
+{% extends "layout.html" %}
+{% set active = 'dashboard' %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Welcome back, {{ g.user.full_name.split()[0] }}</h1>
+    <p class="page-sub">{{ today_label }}</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('apply_leave') }}">Apply for leave</a>
+</header>
+
+<section class="stats" aria-label="Leave summary">
+  <div class="stat">
+    <span class="stat-label">Leave balance</span>
+    <span class="stat-value">{{ balance }}<span class="stat-unit">of {{ initial_balance }} days</span></span>
+    <span class="meter" aria-hidden="true"><span style="width: {{ (balance / initial_balance * 100) | round(1) }}%"></span></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Days taken</span>
+    <span class="stat-value">{{ summary.used }}</span>
+    <span class="stat-meta">Approved leave this year</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Awaiting approval</span>
+    <span class="stat-value">{{ summary.pending_count }}</span>
+    <span class="stat-meta">{{ summary.pending_days }} day{{ 's' if summary.pending_days != 1 }} requested</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Rejected</span>
+    <span class="stat-value">{{ summary.rejected_count }}</span>
+    <span class="stat-meta">Requests declined</span>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Leave requests <span class="count">{{ leaves | length }}</span></h2>
+  </div>
+
+  {% if leaves %}
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">From</th>
+          <th scope="col">To</th>
+          <th scope="col" class="num">Days</th>
+          <th scope="col">Reason</th>
+          <th scope="col">Submitted</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for leave in leaves %}
+        <tr>
+          <td class="nowrap">{{ leave.start_date | pretty_date }}</td>
+          <td class="nowrap">{{ leave.end_date | pretty_date }}</td>
+          <td class="num">{{ leave.days }}</td>
+          <td class="reason">{{ leave.reason }}</td>
+          <td class="nowrap muted">{{ leave.created_at | pretty_date }}</td>
+          <td><span class="status status-{{ leave.status | lower }}">{{ leave.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <p class="empty-title">No leave requests yet</p>
+    <p class="muted">Requests you submit appear here with their status. Sundays are never counted against your balance.</p>
+    <a class="btn btn-secondary" href="{{ url_for('apply_leave') }}">Apply for leave</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

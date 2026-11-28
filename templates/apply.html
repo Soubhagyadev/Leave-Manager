@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% set active = 'apply' %}
+{% block title %}Apply for leave{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Apply for leave</h1>
+    <p class="page-sub">You have <strong>{{ balance }} of {{ initial_balance }} days</strong> available.</p>
+  </div>
+</header>
+
+<div class="split">
+  <section class="panel panel-form">
+    {% if errors %}
+    <div class="notice notice-error" role="alert">
+      <p class="notice-title">The request could not be submitted</p>
+      <ul>
+        {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('apply_leave') }}" class="form">
+      <div class="field-row">
+        <div class="field">
+          <label for="start_date">From date</label>
+          <input id="start_date" name="start_date" type="date" min="{{ min_date }}" value="{{ form.start_date }}" required>
+        </div>
+        <div class="field">
+          <label for="end_date">To date</label>
+          <input id="end_date" name="end_date" type="date" min="{{ min_date }}" value="{{ form.end_date }}" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="reason">Reason</label>
+        <textarea id="reason" name="reason" rows="4" maxlength="300" required placeholder="For example: family function in Pune">{{ form.reason }}</textarea>
+      </div>
+      <div class="form-actions">
+        <a class="btn btn-ghost" href="{{ url_for('dashboard') }}">Cancel</a>
+        <button type="submit" class="btn btn-primary">Submit request</button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="rules" aria-label="Leave rules">
+    <h2>How leave is counted</h2>
+    <dl>
+      <dt>Sundays</dt>
+      <dd>Not counted. A Monday to Sunday request uses 6 days.</dd>
+      <dt>Dates</dt>
+      <dd>The from date must be today or later, and the to date cannot be before it.</dd>
+      <dt>Overlaps</dt>
+      <dd>Dates cannot overlap a request that is pending or already approved.</dd>
+      <dt>Balance</dt>
+      <dd>Days are deducted only when the manager approves. Requests larger than your balance cannot be approved.</dd>
+    </dl>
+  </aside>
+</div>
+{% endblock %}
