@@ -3,6 +3,7 @@ __pycache__/
 leave.db
 .venv/
 CREDENTIALS.md
+VIVA_GUIDE.md
 
 # local AI tooling, not part of the application
 .agent/
