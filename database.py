@@ -109,6 +109,12 @@ def count_employees():
     return get_db().execute("SELECT COUNT(*) FROM users WHERE role = 'employee'").fetchone()[0]
 
 
+def get_employees():
+    return get_db().execute(
+        "SELECT * FROM users WHERE role = 'employee' ORDER BY full_name"
+    ).fetchall()
+
+
 # ------------------------------------------------------------ login attempts
 
 def get_lock_expiry(username):
@@ -184,6 +190,20 @@ def get_pending_requests():
         "FROM leave_requests lr JOIN users u ON u.id = lr.user_id "
         "WHERE lr.status = 'Pending' ORDER BY lr.start_date, lr.id"
     ).fetchall()
+
+
+def get_all_requests():
+    """Every leave request with the employee's name, used by the manager dashboard."""
+    return get_db().execute(
+        "SELECT lr.*, u.full_name, u.username "
+        "FROM leave_requests lr JOIN users u ON u.id = lr.user_id ORDER BY lr.start_date"
+    ).fetchall()
+
+
+def count_pending():
+    return get_db().execute(
+        "SELECT COUNT(*) FROM leave_requests WHERE status = 'Pending'"
+    ).fetchone()[0]
 
 
 def get_request_with_employee(leave_id):

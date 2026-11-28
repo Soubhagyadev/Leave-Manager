@@ -34,15 +34,18 @@ def parse_date(value):
         return None
 
 
-def count_leave_days(start, end):
-    """Count the days between start and end (inclusive), skipping Sundays."""
-    days = 0
+def iter_leave_days(start, end):
+    """Yield every date from start to end (inclusive) that counts as leave, i.e. not a Sunday."""
     current = start
     while current <= end:
         if current.weekday() != SUNDAY:
-            days += 1
+            yield current
         current += timedelta(days=1)
-    return days
+
+
+def count_leave_days(start, end):
+    """Count the days between start and end (inclusive), skipping Sundays."""
+    return sum(1 for _ in iter_leave_days(start, end))
 
 
 def ranges_overlap(start_a, end_a, start_b, end_b):

@@ -18,6 +18,7 @@ from flask import Flask, flash, g, redirect, render_template, request, session, 
 from werkzeug.security import check_password_hash
 
 import database
+import insights
 import leave_rules
 
 MAX_LOGIN_ATTEMPTS = 3
@@ -37,9 +38,15 @@ app.add_template_filter(leave_rules.format_date, "pretty_date")
 @app.context_processor
 def inject_globals():
     """Values available in every template."""
+    pending_badge = (
+        database.count_pending()
+        if g.get("user") and g.user["role"] == "manager"
+        else 0
+    )
     return {
         "today_label": date.today().strftime("%A, %d %B %Y"),
         "initial_balance": leave_rules.INITIAL_LEAVE_BALANCE,
+        "pending_badge": pending_badge,
     }
 
 
@@ -166,10 +173,24 @@ def employee_dashboard():
 
 
 def manager_dashboard():
-    """Every pending request with employee name and number of days."""
+    """Detailed insights overview plus pending requests."""
+    overview = insights.build_overview(
+        database.get_all_requests(),
+        database.get_employees(),
+        date.today(),
+    )
+    pending = database.get_pending_requests()
+    return render_template("manager_dashboard.html", overview=overview, pending=pending)
+
+
+@app.route("/approvals")
+@login_required
+@role_required("manager", "Only the manager can view leave approvals.")
+def approvals():
+    """Focused queue of all pending leave requests."""
     pending = database.get_pending_requests()
     return render_template(
-        "manager_dashboard.html",
+        "approvals.html",
         pending=pending,
         pending_days=sum(l["days"] for l in pending),
         employee_count=database.count_employees(),
@@ -210,6 +231,12 @@ def apply_leave():
 MANAGER_ONLY = "Only the manager can approve or reject leave."
 
 
+def _approval_redirect():
+    """Return to whichever manager page submitted the decision."""
+    target = request.form.get("next")
+    return redirect(url_for("approvals" if target == "approvals" else "dashboard"))
+
+
 @app.route("/requests/<int:leave_id>/approve", methods=["POST"])
 @login_required
 @role_required("manager", MANAGER_ONLY)
@@ -217,7 +244,7 @@ def approve_leave(leave_id):
     leave = database.get_request_with_employee(leave_id)
     if leave is None or leave["status"] != "Pending":
         flash("That request is no longer pending.", "error")
-        return redirect(url_for("dashboard"))
+        return _approval_redirect()
 
     blocked = leave_rules.approval_error(leave["days"], leave["balance"])
     if blocked:
@@ -227,7 +254,7 @@ def approve_leave(leave_id):
               f"Balance is now {leave['balance'] - leave['days']} days.", "success")
     else:
         flash("The request could not be approved. Please try again.", "error")
-    return redirect(url_for("dashboard"))
+    return _approval_redirect()
 
 
 @app.route("/requests/<int:leave_id>/reject", methods=["POST"])
@@ -239,7 +266,7 @@ def reject_leave(leave_id):
         flash(f"Rejected the request from {leave['full_name']}.", "success")
     else:
         flash("That request is no longer pending.", "error")
-    return redirect(url_for("dashboard"))
+    return _approval_redirect()
 
 
 if __name__ == "__main__":

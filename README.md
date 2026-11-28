@@ -2,7 +2,7 @@
 
 A small Flask web application for managing employee leave (MCA Semester I, E1CAB603, Set D).
 
-Built with **Python, Flask, Jinja2 templates, HTML and vanilla CSS**, with no JavaScript. Data is stored in SQLite (Python's built-in `sqlite3`).
+Built with **Python, Flask, Jinja2 templates, HTML and vanilla CSS**, with no JavaScript. Charts on the manager dashboard are drawn on the server as HTML, CSS and inline SVG. Data is stored in SQLite (Python's built-in `sqlite3`).
 
 ## Run
 
@@ -13,16 +13,15 @@ python app.py
 
 Then open http://127.0.0.1:5000
 
-The database file `leave.db` is created and seeded automatically on first run. Delete it to start fresh.
+The database file `leave.db` is created automatically on first run with one manager and three employee accounts. Delete it to start fresh. Login details are shared separately and are not stored in this repository.
 
-## Demo accounts
+### Optional sample data
 
-| Role     | Username  | Password    |
-|----------|-----------|-------------|
-| Manager  | manager   | manager123  |
-| Employee | alice     | alice123    |
-| Employee | rahul     | rahul123    |
-| Employee | neha      | neha123     |
+```bash
+python seed_demo.py
+```
+
+Resets all leave requests and fills the database with a year of sample history (and three extra employees) so the manager dashboard charts have data to show. Historical records are inserted directly and are not subject to the "no past dates" rule that applies to new requests.
 
 ## Features and rules
 
@@ -35,15 +34,18 @@ The database file `leave.db` is created and seeded automatically on first run. D
 | Sundays not counted | `leave_rules.count_leave_days` |
 | Approval blocked if days exceed balance; balance reduced on approval | `leave_rules.approval_error`, `database.approve_request` |
 | Employee dashboard: balance and request history | `templates/employee_dashboard.html` |
-| Manager dashboard: pending requests with employee name and days; manager cannot apply | `templates/manager_dashboard.html`, `role_required` |
+| Manager approvals: pending requests with employee name and days; manager cannot apply | `templates/approvals.html`, `role_required` |
+| Manager dashboard: leave by month, status split, busiest weekdays, team balances, who is away, recent decisions | `insights.py`, `templates/manager_dashboard.html` |
 
 ## Project structure
 
 ```
 app.py              routes, sessions and access control
 leave_rules.py      business rules (pure Python, no Flask)
+insights.py         numbers and chart geometry for the manager dashboard
 database.py         SQLite schema, seed data and queries
-templates/          Jinja2 templates (base, layout, login, dashboards, apply)
+seed_demo.py        optional sample data for demos
+templates/          Jinja2 templates (base, layout, login, dashboards, approvals, apply)
 static/css/         stylesheet
 static/fonts/       self-hosted Schibsted Grotesk and IBM Plex Mono fonts
 ```

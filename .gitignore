@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 leave.db
 .venv/
+CREDENTIALS.md
 
 # local AI tooling, not part of the application
 .agent/

@@ -12,12 +12,18 @@
   <nav class="nav" aria-label="Main">
     <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'is-active' if active == 'dashboard' }}" {% if active == 'dashboard' %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-      {{ 'Approvals' if g.user.role == 'manager' else 'Dashboard' }}
+      <span>Dashboard</span>
     </a>
-    {% if g.user.role == 'employee' %}
+    {% if g.user.role == 'manager' %}
+    <a href="{{ url_for('approvals') }}" class="nav-link {{ 'is-active' if active == 'approvals' }}" {% if active == 'approvals' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>
+      <span>Approvals</span>
+      {% if pending_badge %}<span class="nav-badge">{{ pending_badge }}</span>{% endif %}
+    </a>
+    {% else %}
     <a href="{{ url_for('apply_leave') }}" class="nav-link {{ 'is-active' if active == 'apply' }}" {% if active == 'apply' %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
-      Apply for leave
+      <span>Apply for leave</span>
     </a>
     {% endif %}
   </nav>

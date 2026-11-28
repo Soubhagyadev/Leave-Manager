@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 {% set active = 'dashboard' %}
-{% block title %}Approvals{% endblock %}
+{% block title %}Manager Dashboard{% endblock %}
 
 {% block content %}
 <header class="page-head">
@@ -8,29 +8,187 @@
     <h1>Welcome back, {{ g.user.full_name.split()[0] }}</h1>
     <p class="page-sub">{{ today_label }}</p>
   </div>
+  <a class="btn btn-primary" href="{{ url_for('approvals') }}">Review approvals{% if overview.pending_count %} ({{ overview.pending_count }}){% endif %}</a>
 </header>
 
-<section class="stats stats-3" aria-label="Approval summary">
+<section class="stats" aria-label="Team leave overview">
   <div class="stat">
     <span class="stat-label">Pending requests</span>
-    <span class="stat-value">{{ pending | length }}</span>
-    <span class="stat-meta">From {{ waiting_employees }} employee{{ 's' if waiting_employees != 1 }}</span>
+    <span class="stat-value">{{ overview.pending_count }}</span>
+    <span class="stat-meta">{{ overview.pending_days }} day{{ 's' if overview.pending_days != 1 }} awaiting review</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Days requested</span>
-    <span class="stat-value">{{ pending_days }}</span>
-    <span class="stat-meta">Sundays excluded</span>
+    <span class="stat-label">Away today</span>
+    <span class="stat-value">{{ overview.away_today | length }}<span class="stat-unit">of {{ overview.employee_count }}</span></span>
+    <span class="stat-meta">
+      {% if overview.away_today %}
+        {{ overview.away_today | map(attribute='full_name') | join(', ') }}
+      {% else %}
+        Full team available
+      {% endif %}
+    </span>
   </div>
   <div class="stat">
-    <span class="stat-label">Employees</span>
-    <span class="stat-value">{{ employee_count }}</span>
-    <span class="stat-meta">{{ initial_balance }} days of leave each per year</span>
+    <span class="stat-label">Approval rate</span>
+    <span class="stat-value">{% if overview.approval_rate is not none %}{{ overview.approval_rate }}%{% else %}&mdash;{% endif %}</span>
+    <span class="stat-meta">{{ overview.approved_count }} of {{ overview.decided }} decided ({{ overview.days_approved }} days)</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Average balance</span>
+    <span class="stat-value">{{ overview.avg_balance }}<span class="stat-unit">of {{ initial_balance }} days</span></span>
+    <span class="stat-meta">Across {{ overview.employee_count }} employees</span>
   </div>
 </section>
 
-<section class="panel">
+<section class="chart-grid" aria-label="Leave charts">
+  <article class="panel chart-panel">
+    <div class="panel-head">
+      <h2>Leave days by month <span class="count">{{ overview.year }}</span></h2>
+      <div class="legend" aria-label="Chart legend">
+        <span class="legend-item"><span class="swatch swatch-approved"></span>Approved ({{ overview.monthly.total_approved }})</span>
+        <span class="legend-item"><span class="swatch swatch-pending"></span>Pending ({{ overview.monthly.total_pending }})</span>
+      </div>
+    </div>
+    <div class="chart-body">
+      <div class="bar-chart">
+        <div class="bar-axis" aria-hidden="true">
+          <span>{{ overview.monthly.max }}</span>
+          <span>{{ overview.monthly.mid }}</span>
+          <span>0</span>
+        </div>
+        <div class="bar-plot">
+          {% for m in overview.monthly.months %}
+          <div class="bar-col {{ 'is-current' if m.current }}" title="{{ m.label }}: {{ m.approved }} approved, {{ m.pending }} pending">
+            <div class="bar-track">
+              {% if m.total > 0 %}
+              <div class="bar-stack" style="height: {{ m.height }}%;">
+                {% if m.pending > 0 %}
+                <span class="bar-seg bar-seg-pending" style="flex-grow: {{ m.pending }};"></span>
+                {% endif %}
+                {% if m.approved > 0 %}
+                <span class="bar-seg bar-seg-approved" style="flex-grow: {{ m.approved }};"></span>
+                {% endif %}
+              </div>
+              {% else %}
+              <div class="bar-empty"></div>
+              {% endif %}
+            </div>
+            <span class="bar-val">{{ m.total if m.total else '' }}</span>
+            <span class="bar-label">{{ m.short }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="panel chart-panel">
+    <div class="panel-head">
+      <h2>Request status <span class="count">{{ overview.status.total }}</span></h2>
+    </div>
+    <div class="chart-body donut-wrap">
+      {% if overview.status.total %}
+      <figure class="donut-fig">
+        <svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Request status breakdown">
+          <circle class="donut-ring" cx="21" cy="21" r="15.9155" fill="transparent" stroke-width="5"></circle>
+          {% for seg in overview.status.segments %}
+            {% if seg.count > 0 %}
+            <circle class="donut-seg donut-{{ seg.status | lower }}" cx="21" cy="21" r="15.9155"
+                    fill="transparent" stroke-width="5"
+                    stroke-dasharray="{{ seg.dash }}" stroke-dashoffset="{{ seg.offset }}"></circle>
+            {% endif %}
+          {% endfor %}
+        </svg>
+        <div class="donut-center">
+          <span class="donut-total">{{ overview.status.total }}</span>
+          <span class="donut-sub">requests</span>
+        </div>
+      </figure>
+      <ul class="donut-legend">
+        {% for seg in overview.status.segments %}
+        <li>
+          <span class="legend-item"><span class="swatch swatch-{{ seg.status | lower }}"></span>{{ seg.status }}</span>
+          <span class="donut-num">{{ seg.count }} <span class="muted">({{ seg.share }}%)</span></span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty">
+        <p class="empty-title">No requests yet</p>
+        <p class="muted">Status distribution will appear once employees submit leave requests.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+</section>
+
+<section class="chart-grid" aria-label="Team balances and weekday patterns">
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Team balances <span class="count">{{ overview.balances | length }}</span></h2>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch swatch-approved"></span>Used</span>
+        <span class="legend-item"><span class="swatch swatch-pending"></span>Pending</span>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Employee</th>
+            <th scope="col">Allowance used</th>
+            <th scope="col" class="num">Used</th>
+            <th scope="col" class="num">Pending</th>
+            <th scope="col" class="num">Left</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in overview.balances %}
+          <tr>
+            <td class="nowrap person">{{ row.name }}</td>
+            <td class="bar-cell">
+              <div class="stack-bar" title="{{ row.used }} used, {{ row.pending }} pending, {{ row.balance }} left">
+                {% if row.used_pct > 0 %}<span class="stack-used" style="width: {{ row.used_pct }}%"></span>{% endif %}
+                {% if row.pending_pct > 0 %}<span class="stack-pending" style="width: {{ row.pending_pct }}%"></span>{% endif %}
+              </div>
+            </td>
+            <td class="num">{{ row.used }}</td>
+            <td class="num muted">{{ row.pending }}</td>
+            <td class="num {{ 'text-danger' if row.over_balance or row.balance <= 2 }}">
+              <strong>{{ row.balance }}</strong>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Leave by weekday</h2>
+      <span class="muted" style="font-size: 12px;">Sundays excluded</span>
+    </div>
+    <div class="chart-body">
+      <ul class="hbars">
+        {% for day in overview.weekdays %}
+        <li class="hbar-row {{ 'is-peak' if day.busiest }}">
+          <span class="hbar-label">{{ day.label }}</span>
+          <span class="hbar-track"><span class="hbar-fill" style="width: {{ day.width }}%"></span></span>
+          <span class="hbar-val">{{ day.days }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </article>
+</section>
+
+<section class="panel section-gap">
   <div class="panel-head">
     <h2>Pending requests <span class="count">{{ pending | length }}</span></h2>
+    {% if pending %}
+    <a class="link-subtle" href="{{ url_for('approvals') }}">Open full queue</a>
+    {% endif %}
   </div>
 
   {% if pending %}
@@ -86,5 +244,84 @@
     <p class="muted">New leave requests from employees will appear here for you to approve or reject.</p>
   </div>
   {% endif %}
+</section>
+
+<section class="chart-grid chart-grid-even" aria-label="Upcoming leave and recent decisions">
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Upcoming &amp; away <span class="count">{{ overview.upcoming | length }}</span></h2>
+      <span class="muted" style="font-size: 12px;">Next 30 days</span>
+    </div>
+    {% if overview.upcoming %}
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Employee</th>
+            <th scope="col">Dates</th>
+            <th scope="col" class="num">Days</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for leave in overview.upcoming %}
+          <tr>
+            <td class="nowrap">
+              <span class="person">{{ leave.full_name }}</span>
+              {% if leave.is_now %}<span class="tag-now">Away now</span>{% endif %}
+            </td>
+            <td class="nowrap">{{ leave.start_date | pretty_date }} &ndash; {{ leave.end_date | pretty_date }}</td>
+            <td class="num">{{ leave.days }}</td>
+            <td><span class="status status-{{ leave.status | lower }}">{{ leave.status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <p class="empty-title">No leave scheduled</p>
+      <p class="muted">No approved or pending leave falls within the next 30 days.</p>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Recent decisions <span class="count">{{ overview.recent | length }}</span></h2>
+    </div>
+    {% if overview.recent %}
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Employee</th>
+            <th scope="col">Dates</th>
+            <th scope="col" class="num">Days</th>
+            <th scope="col">Outcome</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for leave in overview.recent %}
+          <tr>
+            <td class="nowrap">
+              <span class="person">{{ leave.full_name }}</span>
+              <span class="person-sub">{{ leave.decided_at | pretty_date }}</span>
+            </td>
+            <td class="nowrap">{{ leave.start_date | pretty_date }} &ndash; {{ leave.end_date | pretty_date }}</td>
+            <td class="num">{{ leave.days }}</td>
+            <td><span class="status status-{{ leave.status | lower }}">{{ leave.status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <p class="empty-title">No decisions yet</p>
+      <p class="muted">Approved and rejected requests will be logged here.</p>
+    </div>
+    {% endif %}
+  </article>
 </section>
 {% endblock %}
